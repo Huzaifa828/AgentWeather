@@ -1,0 +1,326 @@
+{
+  "location": "Karachi",
+  "lat": 24.8607,
+  "lon": 67.0011,
+  "requested": [
+    "2024-11-19",
+    "2026-11-19"
+  ],
+  "generated_at": "2026-11-26T12:18:34.145176+00:00",
+  "datasets": {
+    "openmeteo_archive": {
+      "data_type": "reanalysis",
+      "attribution": "Weather data by Open-Meteo.com (CC BY 4.0)",
+      "meta": {
+        "grid_latitude": 24.850615,
+        "grid_longitude": 66.992485,
+        "elevation": 7.0,
+        "units": {
+          "time": "iso8601",
+          "uv_index": "undefined"
+        },
+        "attribution": "Weather data by Open-Meteo.com (CC BY 4.0)"
+      },
+      "variables": [
+        {
+          "variable": "temperature_2m",
+          "status": "ok",
+          "first_valid": "2024-11-19T00:00:00+00:00",
+          "last_valid": "2026-11-19T23:00:00+00:00",
+          "rows": 17544,
+          "expected_hourly_rows": 17544,
+          "non_null": 17544,
+          "missing_pct": 0.0,
+          "duplicates": 0,
+          "irregular_steps": 0,
+          "min": 9.3,
+          "max": 41.2
+        },
+        {
+          "variable": "relative_humidity_2m",
+          "status": "ok",
+          "first_valid": "2024-11-19T00:00:00+00:00",
+          "last_valid": "2026-11-19T23:00:00+00:00",
+          "rows": 17544,
+          "expected_hourly_rows": 17544,
+          "non_null": 17544,
+          "missing_pct": 0.0,
+          "duplicates": 0,
+          "irregular_steps": 0,
+          "min": 5.0,
+          "max": 100.0
+        },
+        {
+          "variable": "precipitation",
+          "status": "ok",
+          "first_valid": "2024-11-19T00:00:00+00:00",
+          "last_valid": "2026-11-19T23:00:00+00:00",
+          "rows": 17544,
+          "expected_hourly_rows": 17544,
+          "non_null": 17544,
+          "missing_pct": 0.0,
+          "duplicates": 0,
+          "irregular_steps": 0,
+          "min": 0.0,
+          "max": 16.5
+        },
+        {
+          "variable": "wind_speed_10m",
+          "status": "ok",
+          "first_valid": "2024-11-19T00:00:00+00:00",
+          "last_valid": "2026-11-19T23:00:00+00:00",
+          "rows": 17544,
+          "expected_hourly_rows": 17544,
+          "non_null": 17544,
+          "missing_pct": 0.0,
+          "duplicates": 0,
+          "irregular_steps": 0,
+          "min": 0.05,
+          "max": 7.44
+        },
+        {
+          "variable": "wind_direction_10m",
+          "status": "ok",
+          "first_valid": "2024-11-19T00:00:00+00:00",
+          "last_valid": "2026-11-19T23:00:00+00:00",
+          "rows": 17544,
+          "expected_hourly_rows": 17544,
+          "non_null": 17544,
+          "missing_pct": 0.0,
+          "duplicates": 0,
+          "irregular_steps": 0,
+          "min": 1.0,
+          "max": 360.0
+        },
+        {
+          "variable": "surface_pressure",
+          "status": "ok",
+          "first_valid": "2024-11-19T00:00:00+00:00",
+          "last_valid": "2026-11-19T23:00:00+00:00",
+          "rows": 17544,
+          "expected_hourly_rows": 17544,
+          "non_null": 17544,
+          "missing_pct": 0.0,
+          "duplicates": 0,
+          "irregular_steps": 0,
+          "min": 992.8,
+          "max": 1024.4
+        },
+        {
+          "variable": "cloud_cover",
+          "status": "ok",
+          "first_valid": "2024-11-19T00:00:00+00:00",
+          "last_valid": "2026-11-19T23:00:00+00:00",
+          "rows": 17544,
+          "expected_hourly_rows": 17544,
+          "non_null": 17544,
+          "missing_pct": 0.0,
+          "duplicates": 0,
+          "irregular_steps": 0,
+          "min": 0.0,
+          "max": 100.0
+        },
+        {
+          "variable": "uv_index",
+          "status": "all null",
+          "first_valid": null,
+          "last_valid": null,
+          "rows": 17544,
+          "expected_hourly_rows": 17544,
+          "non_null": 0,
+          "missing_pct": 100.0,
+          "duplicates": 0,
+          "irregular_steps": 0,
+          "min": null,
+          "max": null
+        }
+      ]
+    },
+    "openmeteo_air_quality": {
+      "data_type": "modelled",
+      "attribution": "Air quality: CAMS via Open-Meteo.com (CC BY 4.0)",
+      "meta": {
+        "grid_latitude": 24.900002,
+        "grid_longitude": 67.0,
+        "elevation": 7.0,
+        "units": {
+          "time": "iso8601",
+          "uv_index": ""
+        },
+        "attribution": "Air quality: CAMS via Open-Meteo.com (CC BY 4.0)"
+      },
+      "variables": [
+        {
+          "variable": "us_aqi",
+          "status": "ok",
+          "first_valid": "2024-11-19T00:00:00+00:00",
+          "last_valid": "2026-11-19T23:00:00+00:00",
+          "rows": 17544,
+          "expected_hourly_rows": 17544,
+          "non_null": 17544,
+          "missing_pct": 0.0,
+          "duplicates": 0,
+          "irregular_steps": 0,
+          "min": 41.0,
+          "max": 165.0
+        },
+        {
+          "variable": "pm2_5",
+          "status": "ok",
+          "first_valid": "2024-11-19T00:00:00+00:00",
+          "last_valid": "2026-11-19T23:00:00+00:00",
+          "rows": 17544,
+          "expected_hourly_rows": 17544,
+          "non_null": 17544,
+          "missing_pct": 0.0,
+          "duplicates": 0,
+          "irregular_steps": 0,
+          "min": 3.5,
+          "max": 108.7
+        },
+        {
+          "variable": "pm10",
+          "status": "ok",
+          "first_valid": "2024-11-19T00:00:00+00:00",
+          "last_valid": "2026-11-19T23:00:00+00:00",
+          "rows": 17544,
+          "expected_hourly_rows": 17544,
+          "non_null": 17544,
+          "missing_pct": 0.0,
+          "duplicates": 0,
+          "irregular_steps": 0,
+          "min": 3.7,
+          "max": 504.8
+        },
+        {
+          "variable": "nitrogen_dioxide",
+          "status": "ok",
+          "first_valid": "2024-11-19T00:00:00+00:00",
+          "last_valid": "2026-11-19T23:00:00+00:00",
+          "rows": 17544,
+          "expected_hourly_rows": 17544,
+          "non_null": 17544,
+          "missing_pct": 0.0,
+          "duplicates": 0,
+          "irregular_steps": 0,
+          "min": 0.0,
+          "max": 138.5
+        },
+        {
+          "variable": "sulphur_dioxide",
+          "status": "ok",
+          "first_valid": "2024-11-19T00:00:00+00:00",
+          "last_valid": "2026-11-19T23:00:00+00:00",
+          "rows": 17544,
+          "expected_hourly_rows": 17544,
+          "non_null": 17544,
+          "missing_pct": 0.0,
+          "duplicates": 0,
+          "irregular_steps": 0,
+          "min": 2.9,
+          "max": 65.4
+        },
+        {
+          "variable": "carbon_monoxide",
+          "status": "ok",
+          "first_valid": "2024-11-19T00:00:00+00:00",
+          "last_valid": "2026-11-19T23:00:00+00:00",
+          "rows": 17544,
+          "expected_hourly_rows": 17544,
+          "non_null": 17544,
+          "missing_pct": 0.0,
+          "duplicates": 0,
+          "irregular_steps": 0,
+          "min": 0.0,
+          "max": 4515.0
+        },
+        {
+          "variable": "ozone",
+          "status": "ok",
+          "first_valid": "2024-11-19T00:00:00+00:00",
+          "last_valid": "2026-11-19T23:00:00+00:00",
+          "rows": 17544,
+          "expected_hourly_rows": 17544,
+          "non_null": 17544,
+          "missing_pct": 0.0,
+          "duplicates": 0,
+          "irregular_steps": 0,
+          "min": 0.0,
+          "max": 213.0
+        },
+        {
+          "variable": "uv_index",
+          "status": "ok",
+          "first_valid": "2024-11-19T00:00:00+00:00",
+          "last_valid": "2026-11-19T23:00:00+00:00",
+          "rows": 17544,
+          "expected_hourly_rows": 17544,
+          "non_null": 17544,
+          "missing_pct": 0.0,
+          "duplicates": 0,
+          "irregular_steps": 0,
+          "min": 0.0,
+          "max": 11.8
+        }
+      ]
+    },
+    "openmeteo_historical_forecast": {
+      "data_type": "forecast",
+      "attribution": "Weather data by Open-Meteo.com (CC BY 4.0)",
+      "meta": {
+        "grid_latitude": 24.850615,
+        "grid_longitude": 66.992485,
+        "elevation": 7.0,
+        "units": {
+          "time": "iso8601",
+          "uv_index": ""
+        },
+        "attribution": "Weather data by Open-Meteo.com (CC BY 4.0)"
+      },
+      "variables": [
+        {
+          "variable": "temperature_2m",
+          "status": "ok",
+          "first_valid": "2024-11-19T00:00:00+00:00",
+          "last_valid": "2026-11-19T23:00:00+00:00",
+          "rows": 17544,
+          "expected_hourly_rows": 17544,
+          "non_null": 17544,
+          "missing_pct": 0.0,
+          "duplicates": 0,
+          "irregular_steps": 0,
+          "min": 9.3,
+          "max": 41.2
+        },
+        {
+          "variable": "precipitation_probability",
+          "status": "ok",
+          "first_valid": "2024-11-19T00:00:00+00:00",
+          "last_valid": "2026-11-19T23:00:00+00:00",
+          "rows": 17544,
+          "expected_hourly_rows": 17544,
+          "non_null": 17476,
+          "missing_pct": 0.39,
+          "duplicates": 0,
+          "irregular_steps": 0,
+          "min": 0.0,
+          "max": 100.0
+        },
+        {
+          "variable": "uv_index",
+          "status": "ok",
+          "first_valid": "2024-11-19T00:00:00+00:00",
+          "last_valid": "2026-11-19T23:00:00+00:00",
+          "rows": 17544,
+          "expected_hourly_rows": 17544,
+          "non_null": 17544,
+          "missing_pct": 0.0,
+          "duplicates": 0,
+          "irregular_steps": 0,
+          "min": 0.0,
+          "max": 7.85
+        }
+      ]
+    }
+  }
+}
