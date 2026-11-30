@@ -1,0 +1,63 @@
+"""Thin Hopsworks wrapper. HUDI format is used because DELTA needs a package with no Windows build."""
+import logging
+import os
+import time
+
+import pandas as pd
+
+log = logging.getLogger(__name__)
+FG_NAME = "observations_hourly"
+FG_VERSION = 1
+
+
+def connect():
+    """Log in with the API key from the environment (.env). The key is never printed."""
+    from dotenv import load_dotenv
+    load_dotenv()
+    key = os.getenv("HOPSWORKS_API_KEY")
+    if not key or key == "replace_me":
+        raise SystemExit("HOPSWORKS_API_KEY is not set (put it in .env or a GitHub secret).")
+    import hopsworks
+    kwargs = {"api_key_value": key}
+    if os.getenv("HOPSWORKS_PROJECT"):
+        kwargs["project"] = os.getenv("HOPSWORKS_PROJECT")
+    project = hopsworks.login(**kwargs)
+    return project.get_feature_store()
+
+
+def get_observations_fg(fs):
+    return fs.get_or_create_feature_group(
+        name=FG_NAME, version=FG_VERSION, primary_key=["ts_hour"], event_time="timestamp_utc",
+        online_enabled=False, time_travel_format="HUDI",
+        description=("Hourly Karachi weather (ECMWF IFS via Open-Meteo, source in weather_source) joined "
+                     "with CAMS air quality (3-hourly native, interpolated to hourly; use only rows with "
+                     "aq_is_native=True as labels). All values are modelled, not station readings. UTC."))
+
+
+def _default_retry_exceptions() -> tuple:
+    from hopsworks_common.client.exceptions import RestAPIError  # e.g. "job could not be started"
+    return (RestAPIError,)
+
+
+def write(fg, df: pd.DataFrame, retries: int = 3, wait_s: int = 60, retry_on: tuple | None = None) -> None:
+    """Upsert by primary key, so a retry can never create duplicates.
+    Hopsworks sometimes fails to start its background job (internal timeout); retrying fixes it."""
+    retry_on = retry_on or _default_retry_exceptions()
+    log.info("Writing %d rows to %s v%d", len(df), FG_NAME, FG_VERSION)
+    for attempt in range(1, retries + 1):
+        try:
+            fg.insert(df, wait=True)
+            return
+        except retry_on as exc:
+            log.warning("Hopsworks write failed (attempt %d/%d): %s", attempt, retries, str(exc)[:200])
+            if attempt == retries:
+                raise
+            time.sleep(wait_s * attempt)
+
+
+def verify(fg, written: pd.DataFrame) -> dict:
+    back = fg.read()
+    stats = {"rows_in_store": len(back), "unique_keys": int(back["ts_hour"].nunique()),
+             "all_written_present": set(written["ts_hour"]) <= set(back["ts_hour"]),
+             "first": str(back["timestamp_utc"].min()), "last": str(back["timestamp_utc"].max())}
+    return stats

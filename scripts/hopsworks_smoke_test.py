@@ -39,6 +39,8 @@ def build_sample(csv_path: Path, n: int = 2000) -> pd.DataFrame:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cleanup", action="store_true")
+    ap.add_argument("--format", default="DELTA", choices=["DELTA", "HUDI"],
+                    help="Hopsworks time-travel format (DELTA needs the hops-deltalake package)")
     args = ap.parse_args()
 
     from dotenv import load_dotenv
@@ -63,7 +65,8 @@ def main():
 
     fg = fs.get_or_create_feature_group(
         name=FG_NAME, version=1, primary_key=["ts_hour"], event_time="timestamp_utc",
-        description="AgentWeather smoke test (real Open-Meteo rows)", online_enabled=False)
+        description="AgentWeather smoke test (real Open-Meteo rows)", online_enabled=False,
+        time_travel_format=args.format)
     t0 = time.time()
     fg.insert(df, wait=True)
     t_insert = time.time() - t0
@@ -83,7 +86,7 @@ def main():
     report = [
         "# Hopsworks smoke test", "",
         f"- Python {os.sys.version.split()[0]}, hopsworks {metadata.version('hopsworks')}",
-        f"- Project: {project.name}",
+        f"- Project: {project.name}; time-travel format: {args.format}",
         f"- Rows written: {len(df)}; read back: {len(back)}; match: {ok}",
         f"- After re-insert: {len(again)} rows, {again['ts_hour'].nunique()} unique keys",
         f"- Timings (s): login {t_login:.1f}, insert {t_insert:.1f}, read {t_read:.1f}",
