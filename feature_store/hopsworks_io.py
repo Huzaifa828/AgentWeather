@@ -8,9 +8,10 @@ import pandas as pd
 log = logging.getLogger(__name__)
 FG_NAME = "observations_hourly"
 FG_VERSION = 1
+LEDGER_NAME = "forecast_ledger"
 
 
-def connect():
+def connect_project():
     """Log in with the API key from the environment (.env). The key is never printed."""
     from dotenv import load_dotenv
     load_dotenv()
@@ -21,8 +22,11 @@ def connect():
     kwargs = {"api_key_value": key}
     if os.getenv("HOPSWORKS_PROJECT"):
         kwargs["project"] = os.getenv("HOPSWORKS_PROJECT")
-    project = hopsworks.login(**kwargs)
-    return project.get_feature_store()
+    return hopsworks.login(**kwargs)
+
+
+def connect():
+    return connect_project().get_feature_store()
 
 
 def get_observations_fg(fs):
@@ -34,6 +38,15 @@ def get_observations_fg(fs):
                      "aq_is_native=True as labels). All values are modelled, not station readings. UTC."))
 
 
+def get_ledger_fg(fs):
+    """Append-only forecast ledger. The key includes the model version, so forecasts made by different
+    models never overwrite each other; re-running the same forecast just upserts an identical row."""
+    return fs.get_or_create_feature_group(
+        name=LEDGER_NAME, version=1, primary_key=["forecast_id"], event_time="forecast_created_at",
+        online_enabled=False, time_travel_format="HUDI",
+        description="Every forecast AgentWeather makes: origin, target time, horizon, value, model and feature versions.")
+
+
 def _default_retry_exceptions() -> tuple:
     from hopsworks_common.client.exceptions import RestAPIError  # e.g. "job could not be started"
     return (RestAPIError,)
@@ -43,7 +56,7 @@ def write(fg, df: pd.DataFrame, retries: int = 3, wait_s: int = 60, retry_on: tu
     """Upsert by primary key, so a retry can never create duplicates.
     Hopsworks sometimes fails to start its background job (internal timeout); retrying fixes it."""
     retry_on = retry_on or _default_retry_exceptions()
-    log.info("Writing %d rows to %s v%d", len(df), FG_NAME, FG_VERSION)
+    log.info("Writing %d rows to %s", len(df), getattr(fg, "name", FG_NAME))
     for attempt in range(1, retries + 1):
         try:
             fg.insert(df, wait=True)

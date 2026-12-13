@@ -1,0 +1,22 @@
+{
+  "window_start": "2026-10-06 00:00:00",
+  "window_rows": 1462,
+  "train_rows": 16416,
+  "baseline": {
+    "mae": 0.9346101231190151,
+    "rmse": 1.2219156989646205,
+    "r2": 0.9078871604916972
+  },
+  "candidate": {
+    "mae": 0.8793322755518808,
+    "rmse": 1.156509826056512,
+    "r2": 0.9174843480925362
+  },
+  "production_mae": 0.8717895784251891,
+  "production": "evaluated",
+  "promote": false,
+  "reason": "gain over production -0.9% is below the required 1%",
+  "production_version": 1,
+  "registered_version": null,
+  "dry_run": false
+}
