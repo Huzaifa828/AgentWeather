@@ -1,21 +1,22 @@
 """Daily training with a promotion gate (temperature +24h).
 
-  python -m training.daily_train --dry-run        # evaluate and report; never registers
-  python -m training.daily_train                  # evaluate and, if the rule passes, register
-  python -m training.daily_train --use-cache --dry-run   # no Hopsworks at all (compares to naive only)
+  python -m training.daily_train --dry-run              # evaluate and report; never registers
+  python -m training.daily_train                        # evaluate and, if the rule passes, register
+  python -m training.daily_train --use-cache --dry-run  # no Hopsworks at all (compares to naive only)
 
 The candidate (Ridge, alpha 100, chosen by the walk-forward backtest) is trained on data BEFORE a
-60-day evaluation window and compared, on that same window, with the naive baseline and with the
-current production model. Fixed rule: promote only if the window has enough rows, the candidate beats
-the naive baseline, and it beats production by at least 1% MAE (or no valid production model exists).
-A promoted candidate is then refitted on all labelled data before registration.
+30-day evaluation window and scored there against the naive baseline and the production model.
+Fairness rule: production is only scored if it was trained before the window (its cutoff is stored in
+the model). If production is too recent, nothing is compared and production stays.
+Promotion rule (fixed): enough window rows, candidate beats the naive baseline, and beats production by
+at least 1% MAE (or no usable production model exists). A promoted candidate is refitted on all labelled
+data before registration.
 """
 import argparse
 import json
 import os
 from datetime import datetime, timezone
 
-import numpy as np
 import pandas as pd
 from sklearn.linear_model import Ridge
 from sklearn.pipeline import make_pipeline
@@ -25,14 +26,24 @@ from training.dataset import FEATURE_VERSION, HORIZON, assemble
 from training.registry import MODEL_NAME, load_production, register
 from training.train_temperature import EVAL_DIR, git_commit, load_data, metrics
 
-WINDOW_DAYS = 60
-MIN_WINDOW_ROWS = 24 * 30
+WINDOW_DAYS = 30
+MIN_WINDOW_ROWS = 600
 MIN_GAIN_VS_PRODUCTION = 0.01
 ALPHA = 100
+GAP = pd.Timedelta(hours=HORIZON)
 
 
 def candidate():
     return make_pipeline(StandardScaler(), Ridge(alpha=ALPHA))
+
+
+def trained_through(artifact: dict) -> pd.Timestamp | None:
+    """Last forecast origin used in training. Older models fall back to their registration time."""
+    if artifact.get("trained_through"):
+        return pd.Timestamp(artifact["trained_through"])
+    if artifact.get("promoted_at"):
+        return pd.Timestamp(float(artifact["promoted_at"]), unit="s") - GAP
+    return None
 
 
 def decide_promotion(base_mae: float, cand_mae: float, champ_mae: float | None, n_rows: int):
@@ -51,23 +62,32 @@ def decide_promotion(base_mae: float, cand_mae: float, champ_mae: float | None, 
 def evaluate(df: pd.DataFrame, champion: dict | None = None, window_days: int = WINDOW_DAYS) -> tuple:
     X, y, _ = assemble(df)
     delta = y - X["temp_now"]
-    gap = pd.Timedelta(hours=HORIZON)
     win_start = (X.index.max() - pd.Timedelta(days=window_days)).floor("D")
-    tr, te = X.index < win_start - gap, X.index >= win_start   # purge gap: no label leaks into the window
+    tr, te = X.index < win_start - GAP, X.index >= win_start   # purge gap: no label leaks into the window
     cand = candidate().fit(X[tr], delta[tr])
     base = metrics(y[te], X.loc[te, "temp_now"])
     cm = metrics(y[te], X.loc[te, "temp_now"] + cand.predict(X[te]))
-    champ_mae, champ_note = None, "none registered"
+
+    champ_mae, note, through = None, "none registered", None
     if champion is not None:
-        cols = champion["features"]
-        if set(cols) <= set(X.columns):
-            pred = X.loc[te, "temp_now"] + champion["model"].predict(X.loc[te, cols])
-            champ_mae, champ_note = metrics(y[te], pred)["mae"], "evaluated"
+        cols, through = champion["features"], trained_through(champion)
+        if not set(cols) <= set(X.columns):
+            note = "incompatible features (ignored)"
+        elif through is None:
+            note = "unknown training cutoff"
+        elif through + GAP >= win_start:
+            note = "too recent for a fair comparison"
         else:
-            champ_note = "incompatible features (ignored)"
-    promote, reason = decide_promotion(base["mae"], cm["mae"], champ_mae, int(te.sum()))
+            pred = X.loc[te, "temp_now"] + champion["model"].predict(X.loc[te, cols])
+            champ_mae, note = metrics(y[te], pred)["mae"], "evaluated"
+
+    if note in ("unknown training cutoff", "too recent for a fair comparison"):
+        promote, reason = False, f"production kept: {note} (trained through {through}, window starts {win_start})"
+    else:
+        promote, reason = decide_promotion(base["mae"], cm["mae"], champ_mae, int(te.sum()))
     return {"window_start": str(win_start), "window_rows": int(te.sum()), "train_rows": int(tr.sum()),
-            "baseline": base, "candidate": cm, "production_mae": champ_mae, "production": champ_note,
+            "baseline": base, "candidate": cm, "production_mae": champ_mae, "production": note,
+            "production_trained_through": str(through) if through is not None else None,
             "promote": promote, "reason": reason}, X, y
 
 
@@ -100,7 +120,8 @@ def main():
         new_version = register(mr, final, list(X.columns), m,
                                f"Ridge alpha {ALPHA}, temperature +24h; {result['reason']}",
                                {"feature_version": FEATURE_VERSION, "horizon": HORIZON, "predicts": "delta_from_temp_now",
-                                "code_commit": git_commit()})
+                                "code_commit": git_commit(), "name": f"ridge_alpha_{ALPHA}",
+                                "trained_through": str(X.index.max())})
         print(f"Registered {MODEL_NAME} version {new_version}")
     elif result["promote"]:
         print("Dry run: would register a new version.")

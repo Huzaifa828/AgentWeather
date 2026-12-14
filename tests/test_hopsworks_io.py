@@ -41,3 +41,22 @@ def test_other_errors_are_not_retried(monkeypatch):
     with pytest.raises(KeyError):
         hio.write(BadFG(), pd.DataFrame({"a": [1]}), retry_on=(ValueError,))
     assert BadFG.calls == 1
+
+
+def test_default_retry_covers_network_drops():
+    import requests
+    excs = hio._default_retry_exceptions()
+    assert requests.exceptions.ConnectionError in excs and requests.exceptions.Timeout in excs
+
+
+def test_wait_flag_follows_environment(monkeypatch):
+    class FG:
+        waits = []
+
+        def insert(self, df, wait=True):
+            FG.waits.append(wait)
+    monkeypatch.setenv("HOPSWORKS_WAIT", "false")
+    hio.write(FG(), pd.DataFrame({"a": [1]}), retry_on=(ValueError,))
+    monkeypatch.delenv("HOPSWORKS_WAIT")
+    hio.write(FG(), pd.DataFrame({"a": [1]}), retry_on=(ValueError,))
+    assert FG.waits == [False, True]

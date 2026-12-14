@@ -24,7 +24,9 @@ def register(mr, model, columns: list[str], metrics: dict, description: str, met
 
 
 def load_production(mr, version: int | None = None):
-    """Return (artifact dict, version) for production, or (None, None) if nothing is registered."""
+    """Return (artifact dict, version) for production, or (None, None) if nothing is registered.
+    The registry's promoted_at metric is copied into the artifact, so models registered before
+    `trained_through` was stored can still be given a training cutoff."""
     try:
         entry = mr.get_model(MODEL_NAME, version=int(version)) if version else \
             mr.get_best_model(MODEL_NAME, "promoted_at", "max")
@@ -32,5 +34,8 @@ def load_production(mr, version: int | None = None):
         return None, None
     if entry is None:
         return None, None
-    path = Path(entry.download())
-    return joblib.load(path / ARTIFACT), int(entry.version)
+    artifact = joblib.load(Path(entry.download()) / ARTIFACT)
+    metrics = getattr(entry, "training_metrics", None) or {}
+    if "promoted_at" in metrics:
+        artifact.setdefault("promoted_at", metrics["promoted_at"])
+    return artifact, int(entry.version)

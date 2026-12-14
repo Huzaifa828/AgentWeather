@@ -42,24 +42,37 @@ def get_ledger_fg(fs):
     """Append-only forecast ledger. The key includes the model version, so forecasts made by different
     models never overwrite each other; re-running the same forecast just upserts an identical row."""
     return fs.get_or_create_feature_group(
-        name=LEDGER_NAME, version=1, primary_key=["forecast_id"], event_time="forecast_created_at",
+        name=LEDGER_NAME, version=1, primary_key=["forecast_id"], event_time="forecast_origin_at",
         online_enabled=False, time_travel_format="HUDI",
-        description="Every forecast AgentWeather makes: origin, target time, horizon, value, model and feature versions.")
+        description=("Every forecast made: one row per metric, horizon, forecast origin and model version. "
+                     "Times are UTC. Used later to match forecasts to actuals for drift monitoring."))
 
 
 def _default_retry_exceptions() -> tuple:
-    from hopsworks_common.client.exceptions import RestAPIError  # e.g. "job could not be started"
-    return (RestAPIError,)
+    """Errors worth retrying: network drops/timeouts, and Hopsworks failing to start its job."""
+    import requests
+    excs = [requests.exceptions.ConnectionError, requests.exceptions.Timeout]
+    try:
+        from hopsworks_common.client.exceptions import RestAPIError
+        excs.append(RestAPIError)
+    except ImportError:
+        pass
+    return tuple(excs)
 
 
-def write(fg, df: pd.DataFrame, retries: int = 3, wait_s: int = 60, retry_on: tuple | None = None) -> None:
+def write(fg, df: pd.DataFrame, retries: int = 3, wait_s: int = 60, retry_on: tuple | None = None,
+          wait: bool | None = None) -> None:
     """Upsert by primary key, so a retry can never create duplicates.
-    Hopsworks sometimes fails to start its background job (internal timeout); retrying fixes it."""
+    wait=True (default) blocks until Hopsworks has stored the rows (about 2-3 minutes). Set the environment
+    variable HOPSWORKS_WAIT=false to return as soon as the job is started: far fewer CI minutes, but a
+    failed storage job is then not noticed by this run (the next hourly run rewrites the last 3 days)."""
+    if wait is None:
+        wait = os.getenv("HOPSWORKS_WAIT", "true").strip().lower() != "false"
     retry_on = retry_on or _default_retry_exceptions()
     log.info("Writing %d rows to %s", len(df), getattr(fg, "name", FG_NAME))
     for attempt in range(1, retries + 1):
         try:
-            fg.insert(df, wait=True)
+            fg.insert(df, wait=wait)
             return
         except retry_on as exc:
             log.warning("Hopsworks write failed (attempt %d/%d): %s", attempt, retries, str(exc)[:200])
