@@ -3,3 +3,5 @@ pandas>=2.0
 pytest>=8.0
 python-dotenv>=1.0
 hopsworks[python]
+scikit-learn>=1.4
+joblib
