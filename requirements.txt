@@ -2,6 +2,6 @@ requests>=2.31
 pandas>=2.0
 pytest>=8.0
 python-dotenv>=1.0
-hopsworks[python]
-scikit-learn>=1.4
+hopsworks[python]==5.2.*
+scikit-learn==1.9.*
 joblib

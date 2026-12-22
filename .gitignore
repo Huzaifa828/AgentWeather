@@ -9,3 +9,5 @@ aqienv/
 aqienv312/
 *.zip
 models/
+snapshot.json
+dashenv/

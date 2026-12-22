@@ -6,6 +6,8 @@ on:
 concurrency:
   group: hopsworks-writes     # never run two Hopsworks-writing jobs at once
   cancel-in-progress: false
+permissions:
+  contents: write            # needed to publish the dashboard snapshot to the `data` branch
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -17,6 +19,16 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt
-      - run: python -m pipelines.hourly
+      - run: python -m pipelines.hourly --snapshot-path snapshot.json
         env:
           HOPSWORKS_API_KEY: ${{ secrets.HOPSWORKS_API_KEY }}
+      - name: publish snapshot to the data branch
+        if: always() && hashFiles('snapshot.json') != ''
+        run: |
+          mkdir pub && cp snapshot.json pub/ && cd pub
+          git init -q -b data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add snapshot.json
+          git commit -qm "dashboard snapshot"
+          git push --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data

@@ -9,6 +9,7 @@ log = logging.getLogger(__name__)
 FG_NAME = "observations_hourly"
 FG_VERSION = 1
 LEDGER_NAME = "forecast_ledger"
+LEDGER_VERSION = 1
 
 
 def connect_project():
@@ -29,6 +30,14 @@ def connect():
     return connect_project().get_feature_store()
 
 
+def get_ledger_fg(fs):
+    return fs.get_or_create_feature_group(
+        name=LEDGER_NAME, version=LEDGER_VERSION, primary_key=["forecast_id"], event_time="forecast_origin_at",
+        online_enabled=False, time_travel_format="HUDI",
+        description=("Every forecast made: one row per metric, horizon, forecast origin and model version. "
+                     "Times are UTC. Used later to match forecasts to actuals for drift monitoring."))
+
+
 def get_observations_fg(fs):
     return fs.get_or_create_feature_group(
         name=FG_NAME, version=FG_VERSION, primary_key=["ts_hour"], event_time="timestamp_utc",
@@ -38,18 +47,13 @@ def get_observations_fg(fs):
                      "aq_is_native=True as labels). All values are modelled, not station readings. UTC."))
 
 
-def get_ledger_fg(fs):
-    """Append-only forecast ledger. The key includes the model version, so forecasts made by different
-    models never overwrite each other; re-running the same forecast just upserts an identical row."""
-    return fs.get_or_create_feature_group(
-        name=LEDGER_NAME, version=1, primary_key=["forecast_id"], event_time="forecast_origin_at",
-        online_enabled=False, time_travel_format="HUDI",
-        description=("Every forecast made: one row per metric, horizon, forecast origin and model version. "
-                     "Times are UTC. Used later to match forecasts to actuals for drift monitoring."))
+# Errors worth retrying. Hopsworks reports a failed storage job as JobExecutionException; it is matched by
+# class name as well, so a different import path in another client version cannot silently disable retries.
+RETRY_NAMES = {"RestAPIError", "JobExecutionException"}
 
 
 def _default_retry_exceptions() -> tuple:
-    """Errors worth retrying: network drops/timeouts, and Hopsworks failing to start its job."""
+    """Network drops/timeouts, plus Hopsworks' own client errors when they can be imported."""
     import requests
     excs = [requests.exceptions.ConnectionError, requests.exceptions.Timeout]
     try:
@@ -58,6 +62,10 @@ def _default_retry_exceptions() -> tuple:
     except ImportError:
         pass
     return tuple(excs)
+
+
+def _should_retry(exc: Exception, retry_on: tuple) -> bool:
+    return isinstance(exc, retry_on) or type(exc).__name__ in RETRY_NAMES
 
 
 def write(fg, df: pd.DataFrame, retries: int = 3, wait_s: int = 60, retry_on: tuple | None = None,
@@ -69,13 +77,16 @@ def write(fg, df: pd.DataFrame, retries: int = 3, wait_s: int = 60, retry_on: tu
     if wait is None:
         wait = os.getenv("HOPSWORKS_WAIT", "true").strip().lower() != "false"
     retry_on = retry_on or _default_retry_exceptions()
-    log.info("Writing %d rows to %s", len(df), getattr(fg, "name", FG_NAME))
+    log.info("Writing %d rows to %s", len(df), getattr(fg, "name", "feature group"))
     for attempt in range(1, retries + 1):
         try:
             fg.insert(df, wait=wait)
             return
-        except retry_on as exc:
-            log.warning("Hopsworks write failed (attempt %d/%d): %s", attempt, retries, str(exc)[:200])
+        except Exception as exc:
+            if not _should_retry(exc, retry_on):
+                raise
+            log.warning("Hopsworks write failed (attempt %d/%d): %s: %s", attempt, retries,
+                        type(exc).__name__, str(exc)[:200])
             if attempt == retries:
                 raise
             time.sleep(wait_s * attempt)
@@ -83,7 +94,6 @@ def write(fg, df: pd.DataFrame, retries: int = 3, wait_s: int = 60, retry_on: tu
 
 def verify(fg, written: pd.DataFrame) -> dict:
     back = fg.read()
-    stats = {"rows_in_store": len(back), "unique_keys": int(back["ts_hour"].nunique()),
-             "all_written_present": set(written["ts_hour"]) <= set(back["ts_hour"]),
-             "first": str(back["timestamp_utc"].min()), "last": str(back["timestamp_utc"].max())}
-    return stats
+    return {"rows_in_store": len(back), "unique_keys": int(back["ts_hour"].nunique()),
+            "all_written_present": set(written["ts_hour"]) <= set(back["ts_hour"]),
+            "first": str(back["timestamp_utc"].min()), "last": str(back["timestamp_utc"].max())}

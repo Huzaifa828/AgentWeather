@@ -24,9 +24,13 @@ def utc_now() -> pd.Timestamp:
     return pd.Timestamp.now("UTC").tz_localize(None)
 
 
-def make_record(origin, pred, baseline, model_name, model_version, feature_version, now, status) -> dict:
+def forecast_id(origin, model_version) -> str:
     hours = int((origin - EPOCH) // pd.Timedelta(hours=1))
-    return {"forecast_id": f"temperature_c_h{HORIZON}_o{hours}_v{model_version}",
+    return f"temperature_c_h{HORIZON}_o{hours}_v{model_version}"
+
+
+def make_record(origin, pred, baseline, model_name, model_version, feature_version, now, status) -> dict:
+    return {"forecast_id": forecast_id(origin, model_version),
             "location": "Karachi", "forecast_created_at": now, "forecast_origin_at": origin,
             "forecast_target_at": origin + pd.Timedelta(hours=HORIZON), "horizon_hours": HORIZON,
             "metric": "temperature_c", "predicted_value": float(pred), "baseline_value": float(baseline),
@@ -53,6 +57,32 @@ def forecast_from_artifact(df: pd.DataFrame, artifact: dict, model_version: int,
     status = "success" if age_h <= STALE_AFTER_HOURS else "stale_input"
     return make_record(origin, pred, row["temp_now"].iloc[0], artifact.get("name", "ridge_alpha_100"),
                        model_version, artifact.get("feature_version", FEATURE_VERSION), now, status)
+
+
+def catch_up_records(df: pd.DataFrame, artifact: dict, model_version: int, existing_ids: set,
+                     now: pd.Timestamp | None = None) -> list[dict]:
+    """Forecasts for recent hours that a skipped run never made, computed by the model from stored data.
+
+    Only origins whose target time is still in the future are filled (origin > now - 24h), so these are
+    genuine forecasts, not hindcasts. Each row is labelled `late_backfill` and keeps its real created-at
+    time. Features at an origin use only data up to that origin, exactly as an on-time run would have."""
+    now = now if now is not None else utc_now()
+    X = build_features(prepare_index(df)).dropna()
+    if X.empty:
+        return []
+    cols = artifact["features"]
+    missing = set(cols) - set(X.columns)
+    if missing:
+        raise ValueError(f"features missing for this model: {sorted(missing)}")
+    cand = X[(X.index > now - pd.Timedelta(hours=HORIZON)) & (X.index < X.index.max())]
+    todo = [o for o in cand.index if forecast_id(o, model_version) not in existing_ids]
+    if not todo:
+        return []
+    sub = cand.loc[todo]
+    preds = sub["temp_now"] + artifact["model"].predict(sub[cols])
+    name, fv = artifact.get("name", "ridge_alpha_100"), artifact.get("feature_version", FEATURE_VERSION)
+    return [make_record(o, p, b, name, model_version, fv, now, "late_backfill")
+            for o, p, b in zip(sub.index, preds, sub["temp_now"]) if np.isfinite(p) and -60 <= p <= 60]
 
 
 def main():
